@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stringify / Unstringify / Derive</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Inconsolata:wght@400;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #f5efe4;
+        --ink: #1e1a16;
+        --accent: #e06b3c;
+        --accent-dark: #b84f2a;
+        --card: #fff8ee;
+        --stroke: #d6c6b1;
+        --muted: #6d5f53;
+        --code: #2b231c;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "Space Grotesk", sans-serif;
+        color: var(--ink);
+        background: radial-gradient(circle at top left, #fff1d8 0%, var(--bg) 40%, #efe1cc 100%);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 48px 20px;
+      }
+
+      .app {
+        width: min(1100px, 100%);
+        display: grid;
+        gap: 24px;
+      }
+
+      header {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(2rem, 3.6vw, 3rem);
+        letter-spacing: -0.03em;
+      }
+
+      p {
+        margin: 0;
+        color: var(--muted);
+        max-width: 720px;
+      }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--stroke);
+        border-radius: 18px;
+        padding: 22px;
+        box-shadow: 0 22px 40px rgba(30, 26, 22, 0.12);
+        display: grid;
+        gap: 16px;
+      }
+
+      .pane {
+        display: grid;
+        gap: 12px;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 220px;
+        border-radius: 14px;
+        border: 1px solid var(--stroke);
+        padding: 14px;
+        font-family: "Inconsolata", monospace;
+        font-size: 0.98rem;
+        background: #fffdfa;
+        color: var(--code);
+        resize: vertical;
+      }
+
+      textarea:focus {
+        outline: 2px solid var(--accent);
+        border-color: transparent;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      button {
+        border: none;
+        padding: 12px 18px;
+        border-radius: 999px;
+        font-weight: 600;
+        font-family: "Space Grotesk", sans-serif;
+        background: var(--ink);
+        color: #fff4e2;
+        cursor: pointer;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      }
+
+      button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 20px rgba(30, 26, 22, 0.2);
+      }
+
+      button.accent {
+        background: var(--accent);
+      }
+
+      button.accent:hover {
+        background: var(--accent-dark);
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 18px;
+      }
+
+      .output {
+        background: #fff;
+        border-radius: 14px;
+        border: 1px dashed var(--stroke);
+        padding: 14px;
+        font-family: "Inconsolata", monospace;
+        min-height: 200px;
+        white-space: pre-wrap;
+      }
+
+      .status {
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+
+      .error {
+        color: #b3362b;
+        font-weight: 500;
+      }
+
+      @media (max-width: 720px) {
+        body {
+          padding: 28px 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <header>
+        <h1>Stringify, Unstringify, and Derive Query</h1>
+        <p>
+          Paste JSON or text, then click the action you want. The derive option turns a JSON object into a query string
+          or parses a query string into JSON.
+        </p>
+      </header>
+
+      <section class="card">
+        <div class="pane">
+          <label for="input">Input</label>
+          <textarea id="input" placeholder='Example: {"name":"Asha","tags":["python","web"]}'></textarea>
+        </div>
+        <div class="actions">
+          <button id="stringify">Stringify</button>
+          <button id="unstringify" class="accent">Unstringify</button>
+          <button id="derive">Derive Query</button>
+          <button id="clear">Clear</button>
+        </div>
+        <div class="row">
+          <div>
+            <div class="status" id="status">Ready.</div>
+            <div class="output" id="output"></div>
+          </div>
+          <div>
+            <div class="status">How it decides:</div>
+            <div class="output">
+              Stringify: valid JSON -> minified JSON; otherwise wraps as a JSON string.
+              
+              Unstringify: valid JSON -> pretty JSON.
+              
+              Derive: JSON object -> query string; query string -> JSON object.
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const input = document.getElementById("input");
+      const output = document.getElementById("output");
+      const status = document.getElementById("status");
+
+      const post = async (path) => {
+        status.textContent = "Working...";
+        output.textContent = "";
+        const res = await fetch(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ input: input.value }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          status.textContent = "Error";
+          status.classList.add("error");
+          output.textContent = data.error || "Something went wrong.";
+          return;
+        }
+        status.classList.remove("error");
+        status.textContent = "Done.";
+        output.textContent = data.result;
+      };
+
+      document.getElementById("stringify").addEventListener("click", () => post("/api/stringify"));
+      document.getElementById("unstringify").addEventListener("click", () => post("/api/unstringify"));
+      document.getElementById("derive").addEventListener("click", () => post("/api/derive"));
+      document.getElementById("clear").addEventListener("click", () => {
+        input.value = "";
+        output.textContent = "";
+        status.textContent = "Ready.";
+        status.classList.remove("error");
+      });
+    </script>
+  </body>
+</html>
